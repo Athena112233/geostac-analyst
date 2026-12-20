@@ -1,0 +1,7 @@
+[project]
+name = "geostac-analyst"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "pystac-client>=0.9.1",
+]
