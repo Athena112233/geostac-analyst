@@ -45,6 +45,21 @@ def pick_lowest_cloud_item(items):
     layer = min(items, key=lambda item: item.properties["eo:cloud_cover"])
     return layer
 
+def read_downsampled(item, asset_name, downsampling_factor, resampling_method):
+    """Read and downsample the dataset."""
+    with rasterio.open(item.assets[asset_name].href) as src:
+        summary = get_layer_summary(src)
+        new_width = src.width // downsampling_factor
+        new_height = src.height // downsampling_factor
+        resampled_data = src.read(
+            1, 
+            out_shape=(new_height, new_width),
+            resampling=resampling_method,
+            masked=True
+        )
+
+    return summary, resampled_data
+
 def get_layer_summary(dataset):
     """Compute layer summary: crs, resolution, width, height, dtype."""
     summary = {
@@ -91,59 +106,24 @@ def main():
     print('\n')
 
     # open red, nir, and scl with rasterio
+    red_summary, red_resampled = read_downsampled(min_cloud_cover_item, 'red', DOWNSAMPLING_FACTOR, Resampling.bilinear)
+    red_statistics = get_layer_statistics(red_resampled)
+    print(f"Red layer summary: {red_summary}")
+    print(f"Red layer statistics: {red_statistics}")
+    print('\n')
 
-    with rasterio.open(min_cloud_cover_item.assets['red'].href) as red:
-        red_summary = get_layer_summary(red)
-        print(f"Red layer summary: {red_summary}")
+    nir_summary, nir_resampled = read_downsampled(min_cloud_cover_item, 'nir', DOWNSAMPLING_FACTOR, Resampling.bilinear)
+    nir_statistics = get_layer_statistics(nir_resampled)
+    print(f"NIR layer summary: {nir_summary}")
+    print(f"NIR layer statistics: {nir_statistics}")
+    print('\n')
 
-        new_width = red.width // DOWNSAMPLING_FACTOR
-        new_height = red.height // DOWNSAMPLING_FACTOR
-        red_resampled = red.read(
-            out_shape = (red.count, new_height, new_width),
-            resampling = Resampling.bilinear,
-            masked = True
-        )
-
-        red_statistics = get_layer_statistics(red_resampled)
-        print(f"Red layer statistics: {red_statistics}")
-        print('\n')
-
-    with rasterio.open(min_cloud_cover_item.assets['nir'].href) as nir:
-        nir_summary = get_layer_summary(nir)
-        print(f"NIR layer summary: {nir_summary}")
-
-        new_width = nir.width // DOWNSAMPLING_FACTOR
-        new_height = nir.height // DOWNSAMPLING_FACTOR
-        nir_resampled = nir.read(
-            out_shape = (nir.count, new_height, new_width),
-            resampling = Resampling.bilinear,
-            masked = True
-        )
-
-        nir_statistics = get_layer_statistics(nir_resampled)
-        print(f"NIR layer statistics: {nir_statistics}")
-        print('\n')
-
-    with rasterio.open(min_cloud_cover_item.assets['scl'].href) as scl:
-        scl_summary = get_layer_summary(scl)
-        print(f"SCL layer summary: {scl_summary}")
-
-        new_width = scl.width // DOWNSAMPLING_FACTOR
-        new_height = scl.height // DOWNSAMPLING_FACTOR
-        scl_resampled = scl.read(
-            1, 
-            out_shape = (new_height, new_width),
-            resampling = Resampling.nearest,
-            masked = True
-        )
-
-        scl_statistics = get_layer_statistics(scl_resampled)
-        print(f"SCL layer statistics: {scl_statistics}")
-
-        scl_percentages = get_layer_percentages(scl_resampled) # get percentage in zipped tuple
-        for class_value, percentage in scl_percentages:
-            class_name = SCL_CLASSES.get(class_value, "Unknown")
-            print(f"SCL Class {class_value} ({class_name}): {percentage:.2f}%")
+    scl_summary, scl_resampled = read_downsampled(min_cloud_cover_item, 'scl', DOWNSAMPLING_FACTOR, Resampling.nearest)
+    print(f"SCL layer summary: {scl_summary}")
+    scl_percentages = get_layer_percentages(scl_resampled) # get percentage in zipped tuple
+    for class_value, percentage in scl_percentages:
+        class_name = SCL_CLASSES.get(class_value, "Unknown")
+        print(f"SCL Class {class_value} ({class_name}): {percentage:.2f}%")
 
 
 if __name__ == "__main__":
